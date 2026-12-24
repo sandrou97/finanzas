@@ -73,7 +73,7 @@ const ico = (k, map) => '<svg viewBox="0 0 24 24" aria-hidden="true" style="widt
 const svg = k => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
 
 /* --------------------------------- estado --------------------------------- */
-const S = { fijos: [], anuales: [], metas: [], apartados: [], viajes: [], regalos: [], deudas: [], pagos: [], hermano: [], all: [], trip: null, prev: 'inicio', yr: new Date().getFullYear(), user: null, cfg: DEFAULT_CFG, tab: 'inicio', key: null, movs: [], filter: 'todos', q: '', fap: '', unsubM: null, unsubC: null, ready: false };
+const S = { fijos: [], anuales: [], metas: [], apartados: [], viajes: [], regalos: [], deudas: [], pagos: [], hermano: [], cuentas: [], all: [], trip: null, prev: 'inicio', yr: new Date().getFullYear(), user: null, cfg: DEFAULT_CFG, tab: 'inicio', key: null, movs: [], filter: 'todos', q: '', fap: '', unsubM: null, unsubC: null, ready: false };
 
 function curKey() { return monthKeyOf(iso(new Date()), S.cfg.cycleStart); }
 
@@ -156,7 +156,7 @@ function shell(inner) {
   return '<main id="main">' + inner + '</main>' +
     '<button class="fab" id="fab" aria-label="Añadir" style="' + (['mas', 'resumen', 'estadisticas', 'ajustes'].includes(S.tab) ? 'display:none' : '') + '"><svg viewBox="0 0 24 24">' + ICON.plus + '</svg></button>' +
     '<nav class="tabs">' + [['inicio', 'Inicio', 'home'], ['registro', 'Registro', 'list'], ['fijos', 'Fijos', 'rep'], ['apartados', 'Apartados', 'wallet'], ['metas', 'Metas', 'target'], ['mas', 'Más', 'more']].map(t =>
-      '<button class="tab' + (S.tab === t[0] || t[0] === 'mas' && ['viajes', 'pendientes', 'hermano', 'resumen', 'estadisticas', 'ajustes'].includes(S.tab) || t[0] === 'apartados' && ['anuales', 'regalos'].includes(S.tab) ? ' on' : '') + '" data-tab="' + t[0] + '">' + svg(t[2]) + t[1] + '</button>').join('') + '</nav>';
+      '<button class="tab' + (S.tab === t[0] || t[0] === 'mas' && ['viajes', 'pendientes', 'hermano', 'patrimonio', 'resumen', 'estadisticas', 'ajustes'].includes(S.tab) || t[0] === 'apartados' && ['anuales', 'regalos'].includes(S.tab) ? ' on' : '') + '" data-tab="' + t[0] + '">' + svg(t[2]) + t[1] + '</button>').join('') + '</nav>';
 }
 function mnav() {
   return '<div class="mnav"><button data-m="-1" aria-label="Mes anterior">' + svg('l') + '</button><span>' + label(S.key) + '</span><button data-m="1" aria-label="Mes siguiente">' + svg('r') + '</button></div>';
@@ -235,7 +235,7 @@ function render() {
   const app = $('#app');
   if (!S.user) { app.innerHTML = S.ready ? viewLogin() : '<div class="login"><div class="sub">Cargando…</div></div>'; const b = $('#login'); if (b) b.onclick = async () => { try { await store.signIn(); } catch (e) { $('#lerr').textContent = 'No se pudo iniciar sesión: ' + (e.code || e.message); } }; return; }
   const keep = $('#main') ? $('#main').scrollTop : 0;
-  let body; try { body = ({ inicio: viewInicio, registro: viewRegistro, fijos: viewFijos, apartados: viewApartados, anuales: viewAnuales, metas: viewMetas, mas: viewMas, viajes: () => S.trip ? viewViaje() : viewViajes(), regalos: viewRegalos, estadisticas: viewEstadisticas, pendientes: viewPendientes, hermano: viewHermano, resumen: viewResumen, ajustes: viewAjustes })[S.tab](); } catch (e) { console.error(e); body = '<div class="head"><div><h1>Error</h1></div></div><div class="hint warn">No se pudo mostrar esta pantalla: ' + esc(String(e && e.message || e)) + '</div>'; }
+  let body; try { body = ({ inicio: viewInicio, registro: viewRegistro, fijos: viewFijos, apartados: viewApartados, anuales: viewAnuales, metas: viewMetas, mas: viewMas, viajes: () => S.trip ? viewViaje() : viewViajes(), regalos: viewRegalos, estadisticas: viewEstadisticas, pendientes: viewPendientes, hermano: viewHermano, patrimonio: viewPatrimonio, resumen: viewResumen, ajustes: viewAjustes })[S.tab](); } catch (e) { console.error(e); body = '<div class="head"><div><h1>Error</h1></div></div><div class="hint warn">No se pudo mostrar esta pantalla: ' + esc(String(e && e.message || e)) + '</div>'; }
   app.innerHTML = shell(body);
   $('#main').scrollTop = keep;
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (['ajustes', 'anuales', 'regalos'].includes(b.dataset.tab)) S.prev = S.tab; S.trip = null; S.tab = b.dataset.tab; render(); });
@@ -257,10 +257,12 @@ function render() {
   const cb = $('#concil'); if (cb) cb.onclick = openConciliar;
   app.querySelectorAll('[data-deuda]').forEach(b => b.onclick = () => openPend(S.deudas.find(x => x.id === b.dataset.deuda)));
   app.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => openHermano(S.hermano.find(x => x.id === b.dataset.hm)));
+  app.querySelectorAll('[data-cu]').forEach(b => b.onclick = () => openCuenta(S.cuentas.find(x => x.id === b.dataset.cu)));
+  const cuadd = $('#cuadd'); if (cuadd) cuadd.onclick = () => openCuenta(null);
   const hadd = $('#hadd'); if (hadd) hadd.onclick = () => openHermano(null);
   const hfxs = $('#hfxs'); if (hfxs) hfxs.onclick = async () => { const v = parseFloat(String($('#hfx').value).replace(',', '.')); if (!(v > 0)) { toast('Pon un cambio válido'); return; } await store.saveConfig({ ...S.cfg, hermanoFx: v }); toast('Cambio guardado'); };
   const mvb = $('#mover'); if (mvb) mvb.onclick = () => openMover(null);
-  $('#fab').onclick = () => S.tab === 'fijos' ? openItem('fijos', null) : S.tab === 'anuales' ? openItem('anuales', null) : S.tab === 'apartados' ? openApartado(null) : S.tab === 'pendientes' ? openPend(null) : S.tab === 'hermano' ? openHermano(null) : S.tab === 'metas' ? openMeta(null) : S.tab === 'regalos' ? openForm('regalos', null) : S.tab === 'viajes' ? (S.trip ? openSheet(null, { v: S.trip }) : openForm('viajes', null)) : openSheet(null);
+  $('#fab').onclick = () => S.tab === 'fijos' ? openItem('fijos', null) : S.tab === 'anuales' ? openItem('anuales', null) : S.tab === 'apartados' ? openApartado(null) : S.tab === 'pendientes' ? openPend(null) : S.tab === 'hermano' ? openHermano(null) : S.tab === 'patrimonio' ? openCuenta(null) : S.tab === 'metas' ? openMeta(null) : S.tab === 'regalos' ? openForm('regalos', null) : S.tab === 'viajes' ? (S.trip ? openSheet(null, { v: S.trip }) : openForm('viajes', null)) : openSheet(null);
   app.querySelectorAll('[data-chk]').forEach(b => b.onclick = () => toggleFijo(b.dataset.chk));
   app.querySelectorAll('[data-achk]').forEach(b => b.onclick = () => toggleAnual(b.dataset.achk));
   app.querySelectorAll('[data-pchk]').forEach(b => b.onclick = () => togglePago(b.dataset.pchk));
@@ -283,7 +285,7 @@ function bindAjustes() {
   $('#exp').onclick = async () => {
     const take = k => once(cb => store.subscribeList(k, cb));
     const movs = S.all.slice();
-    const data = { version: 1, config: S.cfg, fijos: await take('fijos'), anuales: await take('anuales'), metas: await take('metas'), viajes: await take('viajes'), regalos: await take('regalos'), apartados: await take('apartados'), deudas: await take('deudas'), pagos: await take('pagos'), hermano: await take('hermano'), movs };
+    const data = { version: 1, config: S.cfg, fijos: await take('fijos'), anuales: await take('anuales'), metas: await take('metas'), viajes: await take('viajes'), regalos: await take('regalos'), apartados: await take('apartados'), deudas: await take('deudas'), pagos: await take('pagos'), hermano: await take('hermano'), cuentas: await take('cuentas'), movs };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
     const l = document.createElement('a'); l.href = url; l.download = 'finanzas-' + iso(new Date()) + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -291,7 +293,7 @@ function bindAjustes() {
   $('#impf').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const d = JSON.parse(await f.text()); const n = (d.movs || []).length + (d.fijos || []).length + (d.anuales || []).length + (d.metas || []).length + (d.viajes || []).length + (d.regalos || []).length + (d.apartados || []).length + (d.hermano || []).length;
+      const d = JSON.parse(await f.text()); const n = (d.movs || []).length + (d.fijos || []).length + (d.anuales || []).length + (d.metas || []).length + (d.viajes || []).length + (d.regalos || []).length + (d.apartados || []).length + (d.hermano || []).length + (d.cuentas || []).length;
       if (!confirm('Se van a importar ' + n + ' elementos (los que ya existan con el mismo id se sobrescriben). ¿Continuar?')) return;
       if (d.config) await store.saveConfig(Object.assign({}, DEFAULT_CFG, d.config));
       for (const x of d.fijos || []) await store.saveItem('fijos', x);
@@ -303,6 +305,7 @@ function bindAjustes() {
       for (const x of d.deudas || []) await store.saveItem('deudas', x);
       for (const x of d.pagos || []) await store.saveItem('pagos', x);
       for (const x of d.hermano || []) await store.saveItem('hermano', x);
+      for (const x of d.cuentas || []) await store.saveItem('cuentas', x);
       for (const x of d.movs || []) await store.saveMov(x);
       toast('Importado: ' + n + ' elementos');
     } catch (err) { toast('Archivo no válido'); console.error(err); }
@@ -501,6 +504,37 @@ function openPend(x) {
     const dl = $('#dl'); if (dl) dl.onclick = async () => { if (confirm('¿Eliminar este pendiente?')) { await store.deleteItem('deudas', st.id); close(); } };
   };
   bg.onclick = e => { if (e.target === bg) close(); }; draw(); bg.classList.add('on');
+}
+const cuCur = x => x.cur === 'GBP' ? 'GBP' : 'EUR';
+const cuEur = x => cuCur(x) === 'GBP' ? Math.round(x.a / hFx()) : x.a;
+const cuTot = () => S.cuentas.reduce((t, x) => t + cuEur(x), 0);
+const loanPend = () => { const c = S.cfg.deuda; if (!c) return 0; const p = loanSchedule(c, false).rows.filter(r => r.date <= new Date()); return p.length ? p[p.length - 1].bal : c.d0; };
+const patNeto = () => cuTot() + totDeben() - loanPend();
+function viewPatrimonio() {
+  const l = S.cuentas.slice().sort((a, b) => (a.o || 0) - (b.o || 0) || a.n.localeCompare(b.n));
+  return '<div class="head"><div style="display:flex;gap:10px;align-items:center"><button class="gear" data-tab="mas" aria-label="Volver">' + svg('l') + '</button><div><h1>Mi dinero</h1><div class="sub">Lo que tienes en cada sitio. Toca una fila para actualizarla</div></div></div></div>' +
+    '<div class="hero"><div class="l">Total en cuentas, efectivo e inversión</div><div class="big">' + eur(cuTot()) + '</div></div>' +
+    '<div class="grid2"><div class="stat"><div class="l">Te deben</div><div class="v" style="color:' + SHC + '">' + eur(totDeben()) + '</div></div><div class="stat"><div class="l">Préstamo del coche</div><div class="v neg">' + eur(loanPend()) + '</div></div></div>' +
+    '<div class="card"><div class="row2"><span>Patrimonio neto</span><b class="' + (patNeto() < 0 ? 'neg' : '') + '">' + eur(patNeto()) + '</b></div><div class="sub" style="margin:0">Total + lo que te deben − lo que queda del préstamo</div></div>' +
+    (l.length ? '<h2>Dónde está</h2><div class="list">' + l.map(x => '<button class="it" data-cu="' + x.id + '"><div class="m"><div class="n">' + esc(x.n) + '</div><div class="c">' + (x.upd ? 'Actualizado ' + fdate(new Date(x.upd + 'T00:00:00')) : 'Sin fecha') + '</div></div><div class="a">' + money(x.a, cuCur(x)) + (cuCur(x) === 'GBP' ? '<div class="c" style="text-align:right;font-weight:400">≈ ' + eur(cuEur(x)) + '</div>' : '') + '</div></button>').join('') + '</div>' : '<div class="empty">Aún no hay nada.<br>Pulsa Añadir para apuntar una cuenta, el efectivo o una inversión.</div>') +
+    '<button class="btn" id="cuadd">Añadir cuenta o lugar</button>';
+}
+function openCuenta(x) {
+  const ed = !!x, bg = $('#sheetBg'), sh = $('#sheet'), close = () => { bg.classList.remove('on'); sh.innerHTML = ''; };
+  const st = ed ? Object.assign({}, x, { cur: cuCur(x) }) : { id: newId(), n: '', a: 0, cur: 'EUR', o: S.cuentas.reduce((t, c) => Math.max(t, c.o || 0), 0) + 1 };
+  const draw = () => {
+    sh.innerHTML = '<div style="font-weight:700;font-size:18px">' + (ed ? esc(st.n) : 'Nuevo sitio') + '</div>' +
+      '<div class="f"><input class="inp" id="cn" placeholder="Nombre (Efectivo, Kraken…)" value="' + esc(st.n) + '"></div>' +
+      '<div class="seg" style="grid-template-columns:repeat(2,1fr)"><button data-cc="EUR" class="' + (st.cur === 'EUR' ? 'on' : '') + '">Euros €</button><button data-cc="GBP" class="' + (st.cur === 'GBP' ? 'on' : '') + '">Libras £</button></div>' +
+      '<div class="f"><input class="inp" id="ca" inputmode="decimal" placeholder="Saldo ahora" value="' + (st.a || ed ? String(st.a / 100).replace('.', ',') : '') + '"></div>' +
+      '<button class="btn" id="cs">Guardar</button>' + (ed ? '<button class="btn del" id="cl">Eliminar</button>' : '') + '<button class="btn sec" id="cx">Cancelar</button>';
+    const keep = () => { st.n = $('#cn').value; st.a = Math.round((parseFloat(String($('#ca').value).replace(/\./g, '').replace(',', '.')) || 0) * 100); };
+    sh.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { keep(); st.cur = b.dataset.cc; draw(); });
+    $('#cx').onclick = close;
+    $('#cs').onclick = async () => { keep(); if (!st.n.trim()) { toast('Pon un nombre'); return; } await store.saveItem('cuentas', { id: st.id, n: st.n.trim(), a: st.a, cur: st.cur, o: st.o || 0, upd: iso(new Date()) }); close(); toast('Guardado'); };
+    const dl = $('#cl'); if (dl) dl.onclick = async () => { if (confirm('¿Eliminar este sitio?')) { await store.deleteItem('cuentas', st.id); close(); } };
+  };
+  bg.onclick = e => { if (e.target === bg) close(); }; draw(); bg.classList.add('on'); setTimeout(() => { const i = $('#ca'); if (i && ed) i.select(); }, 50);
 }
 function viewHermano() {
   const l = S.hermano.slice().sort((a, b) => b.d.localeCompare(a.d)), g = hSum('GBP'), e = hSum('EUR');
@@ -815,7 +849,7 @@ const tripDates = t => t.a ? (t.b && t.b !== t.a ? fdFull(t.a) + ' – ' + fdFul
 function viewMas() {
   const L = (tab, ic, n, c) => '<button class="link" data-tab="' + tab + '"><div class="dot" style="background:var(--accent);color:var(--accent-ink)">' + svg(ic) + '</div><div class="m"><div class="n">' + n + '</div><div class="c">' + c + '</div></div>' + svg('chev') + '</button>';
   return '<div class="head"><div><h1>Más</h1><div class="sub">Viajes, pendientes, resumen y ajustes</div></div></div>' +
-    L('viajes', 'plane', 'Viajes', S.viajes.length + ' viajes') + L('pendientes', 'wallet', 'Me deben / Debo', pendTxt()) + L('resumen', 'chart', 'Resumen del año', 'Mes a mes') + L('estadisticas', 'trend', 'Estadísticas', 'Gráficas y datos curiosos') + L('ajustes', 'cog', 'Ajustes', 'Tema, ciclo, presupuestos y copia');
+    L('viajes', 'plane', 'Viajes', S.viajes.length + ' viajes') + L('patrimonio', 'piggy', 'Mi dinero', S.cuentas.length ? 'Total ' + eur(cuTot()) + ' · neto ' + eur(patNeto()) : 'Dónde tienes cada euro') + L('pendientes', 'wallet', 'Me deben / Debo', pendTxt()) + L('resumen', 'chart', 'Resumen del año', 'Mes a mes') + L('estadisticas', 'trend', 'Estadísticas', 'Gráficas y datos curiosos') + L('ajustes', 'cog', 'Ajustes', 'Tema, ciclo, presupuestos y copia');
 }
 function viewViajes() {
   const list = S.viajes.slice().sort((a, b) => (b.a || '9999').localeCompare(a.a || '9999'));
@@ -1049,7 +1083,7 @@ function start() {
     if (!u) { render(); return; }
     S.unsubC = store.subscribeConfig(cfg => {
       const first = !S.key; S.cfg = cfg;
-      if (first) { S.key = curKey(); subscribe(); S.unsubA = store.subscribeAll(l => { S.all = l; if (S.user) render(); }); S.unsubL = ['fijos', 'anuales', 'metas', 'viajes', 'regalos', 'apartados', 'deudas', 'pagos', 'hermano'].map(k => store.subscribeList(k, l => { S[k] = l; if (S.user) render(); })); }
+      if (first) { S.key = curKey(); subscribe(); S.unsubA = store.subscribeAll(l => { S.all = l; if (S.user) render(); }); S.unsubL = ['fijos', 'anuales', 'metas', 'viajes', 'regalos', 'apartados', 'deudas', 'pagos', 'hermano', 'cuentas'].map(k => store.subscribeList(k, l => { S[k] = l; if (S.user) render(); })); }
       render();
     });
   }).catch(e => { $('#app').innerHTML = '<div class="login"><div class="sub">Error al iniciar: ' + esc(e.message) + '</div></div>'; });
